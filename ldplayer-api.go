@@ -116,8 +116,17 @@ func (s *server) handleLaunch(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.release()
 
-	if _, err := runCmd(r.Context(), 30*time.Second, s.ldConsole, "launch", "--index", strconv.Itoa(idx)); err != nil {
+	res, err := runCmd(r.Context(), 30*time.Second, s.ldConsole, "launch", "--index", strconv.Itoa(idx))
+	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	if res.ExitCode != 0 {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{
+			"status":   "failed",
+			"exitCode": res.ExitCode,
+			"output":   res.Output,
+		})
 		return
 	}
 	if !waitForBoot(r.Context(), s.adbExe, serial(idx), 120*time.Second) {

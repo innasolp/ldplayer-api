@@ -105,19 +105,19 @@ ADB serials follow LDPlayer's formula: `127.0.0.1:<5555 + index * 2>` (instance 
 
 ```powershell
 # List instances
-curl.exe -i -H "X-Api-Key: $env:LD_API_KEY" [http://127.0.0.1:18080/instances](http://127.0.0.1:18080/instances)
+curl.exe -i -H "X-Api-Key: $env:LD_API_KEY" http://127.0.0.1:18080/instances
 
 # Open URL (Invoke-RestMethod avoids quote-escaping issues in PowerShell 5.1)
 Invoke-RestMethod -Method Post `
-  -Uri "[http://127.0.0.1:18080/instances/0/open-url](http://127.0.0.1:18080/instances/0/open-url)" `
+  -Uri "http://127.0.0.1:18080/instances/0/open-url" `
   -Headers @{ "X-Api-Key" = $env:LD_API_KEY } `
   -ContentType "application/json" `
-  -Body '{"url":"[https://example.com](https://example.com)"}'
+  -Body '{"url":"https://example.com"}'
 
 # Upload & install APK
 curl.exe -i -X POST -H "X-Api-Key: $env:LD_API_KEY" `
   -F "file=@C:\path\to\app.apk" `
-  [http://127.0.0.1:18080/instances/0/apk](http://127.0.0.1:18080/instances/0/apk)
+  http://127.0.0.1:18080/instances/0/apk
 ```
 
 ## GitHub Actions Integration
@@ -151,7 +151,7 @@ jobs:
           curl -fsS -X POST -H "X-Api-Key: $LD_API_KEY" "$BASE_URL/instances/0/launch"
           curl -fsS -X POST -H "X-Api-Key: $LD_API_KEY" -F "file=@app.apk" "$BASE_URL/instances/0/apk"
           curl -fsS -X POST -H "X-Api-Key: $LD_API_KEY" -H "Content-Type: application/json" \
-            -d '{"url":"[https://example.com](https://example.com)"}' "$BASE_URL/instances/0/open-url"
+            -d '{"url":"https://example.com"}' "$BASE_URL/instances/0/open-url"
 ```
 
 ## Running on Startup (Windows Task Scheduler)

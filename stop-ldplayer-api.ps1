@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Остановка процесса ldplayer-api.exe и проверка освобождения порта.
+    Stops the ldplayer-api.exe process and verifies the port is released.
 .EXAMPLE
     .\stop-ldplayer-api.ps1
 .EXAMPLE
@@ -146,7 +146,7 @@ function Get-ProcessPathSafe {
     return ''
 }
 
-# === Основной сценарий ===
+# === Main scenario ===
 
 $workDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $expectedExe = Join-Path $workDir 'ldplayer-api.exe'
@@ -173,7 +173,7 @@ elseif ($ListenAddr -match '^([^:]+):(\d+)$') {
     $addrValid = $true
 }
 
-Write-Section -Title '1. Поиск и остановка процесса'
+Write-Section -Title '1. Finding and stopping the process'
 if ([string]::IsNullOrWhiteSpace($procNameClean)) {
     Add-CheckResult -Name 'Process name' -Status 'FAIL' -Detail 'ProcessName is empty'
     $hasFailure = $true
@@ -260,7 +260,7 @@ else {
     }
 }
 
-Write-Section -Title '2. Проверка порта'
+Write-Section -Title '2. Port check'
 if (-not $addrValid) {
     Add-CheckResult -Name 'ListenAddr format' -Status 'WARN' -Detail "Could not parse '$ListenAddr' (expected host:port); port check skipped"
 }
@@ -286,7 +286,7 @@ else {
     }
 }
 
-Write-Section -Title '3. Временные логи'
+Write-Section -Title '3. Temporary logs'
 if ($RemoveTempLogs) {
     $tempDir = [System.IO.Path]::GetTempPath()
     $logFiles = @(
@@ -319,7 +319,7 @@ else {
     Add-CheckResult -Name 'Temp logs' -Status 'SKIP' -Detail 'Pass -RemoveTempLogs to clean %TEMP%\ldplayer-api-*.log'
 }
 
-Write-Section -Title 'Итог'
+Write-Section -Title 'Summary'
 $script:Summary | Format-Table -AutoSize | Out-Host
 
 if ($hasFailure) {

@@ -2,8 +2,12 @@ go mod init ldplayer-api
 set GOOS=windows
 set GOARCH=amd64
 go build -o ldplayer-api.exe .
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "go build failed with exit code $LASTEXITCODE"
+    exit $LASTEXITCODE
+}
 
-# Запуск (в пользовательской сессии, не как Windows Service)
-$env:LD_API_KEY = "789fc0207d39230862c07b6e20f71c4d255a2d30fb81736c624635ebe9839edb"
+# Run (in a user session, not as a Windows Service)
+# LD_API_KEY must be set in the session beforehand (e.g. in setup-ldplayer-api.ps1)
 $env:LD_ADDR = "localhost:18080"
 .\ldplayer-api.exe

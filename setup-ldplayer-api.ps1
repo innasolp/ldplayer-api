@@ -1,8 +1,8 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Проверка окружения, поиск путей LDPlayer, настройка переменных среды, сборка,
-    проверка ADB и тесты авторизации для ldplayer-api.
+    Environment checks, LDPlayer path discovery, environment variable setup, build,
+    ADB checks and authorization tests for ldplayer-api.
 .EXAMPLE
     .\setup-ldplayer-api.ps1
 .EXAMPLE
@@ -414,7 +414,7 @@ function Invoke-AuthTests {
     return $allOk
 }
 
-# === Основной сценарий ===
+# === Main scenario ===
 
 $workDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $tempServerProc = $null
@@ -424,7 +424,7 @@ $hasFailure = $false
 
 Push-Location -LiteralPath $workDir
 try {
-    Write-Section -Title '1. Рабочая папка и Go'
+    Write-Section -Title '1. Working directory and Go'
     Add-CheckResult -Name 'Working directory' -Status 'PASS' -Detail $workDir
 
     $goCmd = Get-Command go -ErrorAction SilentlyContinue
@@ -475,7 +475,7 @@ try {
         Add-CheckResult -Name 'go.mod' -Status 'PASS' -Detail 'Already exists'
     }
 
-    Write-Section -Title '2. Поиск LDPlayer 14, ldconsole.exe и adb.exe'
+    Write-Section -Title '2. Locating LDPlayer 14, ldconsole.exe and adb.exe'
     $candidates = @(Find-LdPlayerCandidates -ExplicitDir $LdDir)
     $resolvedLdDir = ''
     if ($candidates.Count -eq 0) {
@@ -536,7 +536,7 @@ try {
         }
     }
 
-    Write-Section -Title '3. Переменная LD_API_KEY'
+    Write-Section -Title '3. LD_API_KEY variable'
     $apiKey = Get-AnyEnv -Name 'LD_API_KEY'
     $isNewKey = $false
     if ($RegenerateApiKey -or [string]::IsNullOrWhiteSpace($apiKey)) {
@@ -546,12 +546,12 @@ try {
         $saveMode = if ($SkipPersistEnv) { 'session only' } else { 'saved to User env' }
         Add-CheckResult -Name 'LD_API_KEY' -Status 'PASS' -Detail "Generated new 64-char hex key ($saveMode)"
         Write-Host ''
-        Write-Host 'NEW LD_API_KEY (сохраните в GitHub Secrets как LD_API_KEY, не коммитьте в git):' -ForegroundColor Yellow
+        Write-Host 'NEW LD_API_KEY (save it to GitHub Secrets as LD_API_KEY, do not commit it to git):' -ForegroundColor Yellow
         Write-Host $apiKey -ForegroundColor White
         if (Get-Command Set-Clipboard -ErrorAction SilentlyContinue) {
             try {
                 Set-Clipboard -Value $apiKey
-                Write-Host '(Ключ также скопирован в буфер обмена.)' -ForegroundColor Gray
+                Write-Host '(The key was also copied to the clipboard.)' -ForegroundColor Gray
             }
             catch {
                 Write-Verbose "Clipboard unavailable: $($_.Exception.Message)"
@@ -565,7 +565,7 @@ try {
         Add-CheckResult -Name 'LD_API_KEY' -Status 'PASS' -Detail "Loaded existing key: $displayKey"
     }
 
-    Write-Section -Title '4. Адрес и проверка портов'
+    Write-Section -Title '4. Address and port checks'
     if (-not $PSBoundParameters.ContainsKey('ListenAddr')) {
         $envAddr = Get-AnyEnv -Name 'LD_ADDR'
         if ($envAddr) { $ListenAddr = $envAddr }
@@ -640,7 +640,7 @@ try {
         Add-CheckResult -Name "Port $listenPort status" -Status 'PASS' -Detail 'Available for binding'
     }
 
-    Write-Section -Title '5. Сборка ldplayer-api.exe'
+    Write-Section -Title '5. Building ldplayer-api.exe'
     $exePath = Join-Path $workDir 'ldplayer-api.exe'
     $needsBuild = $Rebuild -or (-not (Test-Path -LiteralPath $exePath))
     if (-not $needsBuild -and (Test-Path -LiteralPath $exePath)) {
@@ -674,7 +674,7 @@ try {
         Add-CheckResult -Name 'Build ldplayer-api.exe' -Status 'PASS' -Detail 'Up to date (use -Rebuild to force)'
     }
 
-    Write-Section -Title "6. Проверка ADB (инстанс $InstanceIndex, порт $adbPort)"
+    Write-Section -Title "6. ADB check (instance $InstanceIndex, port $adbPort)"
     if ($resolvedAdb) {
         $adbSerial = "127.0.0.1:$adbPort"
         $connRes = Invoke-NativeCapture -FilePath $resolvedAdb -Arguments @('connect', $adbSerial)
@@ -693,7 +693,7 @@ try {
         }
     }
 
-    Write-Section -Title '7. Тесты авторизации и API (локально)'
+    Write-Section -Title '7. Authorization and API tests (local)'
     $baseUrl = "http://${listenHost}:${listenPort}"
     $canTestServer = (Test-Path -LiteralPath $exePath) -and (-not $excl.Excluded) -and $bindCheck.Ok
 
@@ -776,27 +776,32 @@ try {
                     $apkLines = @($apkRes.Output -split '\r?\n')
                     $apkCode = $apkLines[-1]
                     $apkBody = if ($apkLines.Count -gt 1) { ($apkLines[0..($apkLines.Count - 2)] -join ' ') } else { '' }
-                    if ($apkCode -eq '200') {
+                    if ($apkRes.ExitCode -eq 0 -and $apkCode -eq '200') {
                         Add-CheckResult -Name 'POST apk' -Status 'PASS' -Detail "HTTP 200: $apkBody"
                     }
                     else {
                         $hasFailure = $true
-                        Add-CheckResult -Name 'POST apk' -Status 'FAIL' -Detail "HTTP ${apkCode}: $apkBody"
+                        if ($apkRes.ExitCode -ne 0) {
+                            Add-CheckResult -Name 'POST apk' -Status 'FAIL' -Detail "curl exited with code $($apkRes.ExitCode) (HTTP ${apkCode}): $($apkRes.Output)"
+                        }
+                        else {
+                            Add-CheckResult -Name 'POST apk' -Status 'FAIL' -Detail "HTTP ${apkCode}: $apkBody"
+                        }
                     }
                 }
             }
         }
     }    
 
-    Write-Section -Title 'Итог'
+    Write-Section -Title 'Summary'
     $script:Summary | Format-Table -AutoSize | Out-Host
 
     if ($tempServerProc -and $KeepRunning) {
-        Write-Host "Сервер оставлен запущенным (PID $($tempServerProc.Id)) на $baseUrl" -ForegroundColor Green
-        Write-Host "Логи: stdout=$stdoutLog | stderr=$stderrLog" -ForegroundColor Gray
+        Write-Host "Server left running (PID $($tempServerProc.Id)) on $baseUrl" -ForegroundColor Green
+        Write-Host "Logs: stdout=$stdoutLog | stderr=$stderrLog" -ForegroundColor Gray
     }
     elseif ($isNewKey) {
-        Write-Host 'Напоминание: добавьте новый LD_API_KEY в GitHub Secrets и перезапустите уже открытые терминалы.' -ForegroundColor Yellow
+        Write-Host 'Reminder: add the new LD_API_KEY to GitHub Secrets and restart any already open terminals.' -ForegroundColor Yellow
     }
 }
 finally {
