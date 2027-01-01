@@ -152,6 +152,14 @@ func (s *server) handleQuit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
+	if res.ExitCode != 0 {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{
+			"status":   "failed",
+			"exitCode": res.ExitCode,
+			"output":   res.Output,
+		})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"exitCode": res.ExitCode, "output": res.Output})
 }
 
